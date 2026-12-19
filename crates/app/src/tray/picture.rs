@@ -25,6 +25,10 @@ fn png(size: u32) -> &'static [u8] {
         20 => include_bytes!("../../assets/icons/app/mdm-20.png"),
         24 => include_bytes!("../../assets/icons/app/mdm-24.png"),
         32 => include_bytes!("../../assets/icons/app/mdm-32.png"),
+        // macOS 的 44 像素菜单栏图标取自单色版 mdm-symbolic.svg，胡子处保持透明。
+        #[cfg(target_os = "macos")]
+        48 => include_bytes!("../../assets/icons/app/mdm-menu-48.png"),
+        #[cfg(not(target_os = "macos"))]
         48 => include_bytes!("../../assets/icons/app/mdm-48.png"),
         64 => include_bytes!("../../assets/icons/app/mdm-64.png"),
         128 => include_bytes!("../../assets/icons/app/mdm-128.png"),
@@ -163,6 +167,18 @@ mod tests {
                 "{dpi} DPI"
             );
         }
+    }
+
+    /// 检查菜单栏实际尺寸的模板，帽子须可见，胡子中心须镂空。
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn menu_bar_template_keeps_the_moustache_cutout() {
+        let icon = at(fitting()).unwrap();
+        let size = icon.size as usize;
+        // 从图标纵向中线取样，坐标依照单色原图的 16 × 16 画布换算。
+        let alpha = |y: usize| icon.rgba[(y * size + size / 2) * 4 + 3];
+        assert!(alpha(size * 3 / 16) > 240);
+        assert!(alpha(size * 10 / 16) < 80);
     }
 
     /// The hand-made pictures are the sizes their names say, so none is ever scaled.
