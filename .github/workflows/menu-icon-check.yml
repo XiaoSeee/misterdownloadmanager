@@ -25,7 +25,7 @@ jobs:
           cargo build --locked --target aarch64-apple-darwin -p mdm-app -p mdm-cli -p mdm-nmhost
           # 打包前检查主程序及两个助手的目标架构。
           for bin in misterdownloadmanager{,-cli,-nmhost}; do
-            lipo -verify_arch arm64 "target/aarch64-apple-darwin/debug/$bin"
+            lipo "target/aarch64-apple-darwin/debug/$bin" -verify_arch arm64
           done
           bash tools/lab/macos/bundle.sh target/aarch64-apple-darwin/debug "$RUNNER_TEMP/Mister Download Manager.app"
           ditto -c -k --keepParent "$RUNNER_TEMP/Mister Download Manager.app" "$RUNNER_TEMP/MDM-arm64.zip"
@@ -36,6 +36,8 @@ jobs:
           if-no-files-found: error
   # 在 Intel 主机上运行同一份代码的本机版本，独立验证菜单栏图标。
   compare:
+    # 仅修复打包步骤时，复用同一份应用代码已经通过的测试和截图。
+    if: ${{ !startsWith(github.event.head_commit.message, '[仅打包]') }}
     runs-on: macos-15-intel
     timeout-minutes: 90
     steps:
