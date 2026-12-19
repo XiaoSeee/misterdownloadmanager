@@ -5,31 +5,50 @@ on:
     branches: [check/macos-menu-icon]
 permissions:
   contents: read
+env:
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  CARGO_INCREMENTAL: "0"
 jobs:
-  compare:
-    runs-on: macos-latest
+  # ARM64 构建机资源紧张，使用 Intel 构建机的 macOS SDK 编译原生 Apple Silicon 应用。
+  arm64:
+    runs-on: macos-15-intel
     timeout-minutes: 90
-    env:
-      CARGO_PROFILE_DEV_DEBUG: "0"
-      CARGO_PROFILE_TEST_DEBUG: "0"
-      CARGO_INCREMENTAL: "0"
     steps:
-      # 同时取出原版提交，保证对照图只改变菜单栏代码和资源。
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-          fetch-depth: 10
       - name: 编译修改版并打包 Apple Silicon 测试应用
         run: |
           rustup show active-toolchain || rustup toolchain install
-          cargo build --locked -p mdm-app -p mdm-cli -p mdm-nmhost
-          bash tools/lab/macos/bundle.sh target/debug "$RUNNER_TEMP/Mister Download Manager.app"
+          rustup target add aarch64-apple-darwin
+          cargo build --locked --target aarch64-apple-darwin -p mdm-app -p mdm-cli -p mdm-nmhost
+          # 打包前检查主程序及两个助手的目标架构。
+          for bin in misterdownloadmanager{,-cli,-nmhost}; do
+            lipo -verify_arch arm64 "target/aarch64-apple-darwin/debug/$bin"
+          done
+          bash tools/lab/macos/bundle.sh target/aarch64-apple-darwin/debug "$RUNNER_TEMP/Mister Download Manager.app"
           ditto -c -k --keepParent "$RUNNER_TEMP/Mister Download Manager.app" "$RUNNER_TEMP/MDM-arm64.zip"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: MDM-arm64-test
           path: ${{ runner.temp }}/MDM-arm64.zip
           if-no-files-found: error
+  # 在 Intel 主机上运行同一份代码的本机版本，独立验证菜单栏图标。
+  compare:
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    steps:
+      # 同时取出原版提交，保证对照图只改变菜单栏代码和资源。
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 10
+      - name: 编译可在 Intel 构建机直接运行的修改版
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          cargo build --locked -p mdm-app -p mdm-cli -p mdm-nmhost
+          bash tools/lab/macos/bundle.sh target/debug "$RUNNER_TEMP/Mister Download Manager.app"
       - name: 拍摄修改版深浅色菜单栏
         run: bash tools/lab/macos/menu-icon-check.sh after
       - name: 检查格式和托盘单元测试
