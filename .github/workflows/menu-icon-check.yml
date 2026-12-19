@@ -1,0 +1,52 @@
+# 只在 Fork 的验证分支上运行，功能分支和上游 PR 不包含此工作流。
+name: macOS menu icon check
+on:
+  push:
+    branches: [check/macos-menu-icon]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
+    steps:
+      # 同时取出原版提交，保证对照图只改变菜单栏代码和资源。
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 10
+      - name: 编译修改版并打包 Apple Silicon 测试应用
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          cargo build --locked -p mdm-app -p mdm-cli -p mdm-nmhost
+          bash tools/lab/macos/bundle.sh target/debug "$RUNNER_TEMP/Mister Download Manager.app"
+          ditto -c -k --keepParent "$RUNNER_TEMP/Mister Download Manager.app" "$RUNNER_TEMP/MDM-arm64.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: MDM-arm64-test
+          path: ${{ runner.temp }}/MDM-arm64.zip
+          if-no-files-found: error
+      - name: 拍摄修改版深浅色菜单栏
+        run: bash tools/lab/macos/menu-icon-check.sh after
+      - name: 检查格式和托盘单元测试
+        if: ${{ !cancelled() }}
+        run: |
+          cargo fmt -p mdm-app -- --check
+          cargo test --locked -p mdm-app --lib tray::
+      - name: 编译对照版本并拍摄同一菜单栏
+        if: ${{ !cancelled() }}
+        run: |
+          git restore --source=eb4871dae93ec2734fa4ba624b4d03a9c8b7d6e7 -- crates/app/src/tray.rs crates/app/src/tray/picture.rs crates/app/assets/icons/app/mdm-menu-48.png
+          cargo build --locked -p mdm-app
+          bash tools/lab/macos/bundle.sh target/debug "$RUNNER_TEMP/Mister Download Manager.app"
+          bash tools/lab/macos/menu-icon-check.sh before
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: menu-icon-comparison
+          path: ${{ runner.temp }}/comparison
+          if-no-files-found: error
