@@ -10,7 +10,8 @@
 //!   It is asked again as the shell is (`watch`), and the icon drawn again when the scale changes
 //!   or Explorer starts again.
 //! - macOS: 44 px, the menu bar's 22 points (tray-icon's icon height) at 2× (Retina); a 1×
-//!   screen halves it.
+//!   screen halves it. The template `mdm-menu-48.png` is made by hand from `mdm-symbolic.svg`.
+//!   `tools/icon/build_icon.py` generates only the full-colour sizes.
 //! - Linux: 32 px. StatusNotifierItem hosts scale the one picture they are given to their size
 //!   (GNOME's AppIndicator extension 16 px a scale, KDE 22): the small design, at most a third
 //!   down at 1×.
@@ -25,7 +26,7 @@ fn png(size: u32) -> &'static [u8] {
         20 => include_bytes!("../../assets/icons/app/mdm-20.png"),
         24 => include_bytes!("../../assets/icons/app/mdm-24.png"),
         32 => include_bytes!("../../assets/icons/app/mdm-32.png"),
-        // macOS 的 44 像素菜单栏图标取自单色版 mdm-symbolic.svg，胡子处保持透明。
+        // The 44 px menu bar icon uses the monochrome template with the moustache cut out.
         #[cfg(target_os = "macos")]
         48 => include_bytes!("../../assets/icons/app/mdm-menu-48.png"),
         #[cfg(not(target_os = "macos"))]
@@ -169,18 +170,18 @@ mod tests {
         }
     }
 
-    /// 检查菜单栏模板的上下留白、礼帽和胡子镂空，避免缩放后图形过大或细节丢失。
+    /// Check that the resized menu bar template keeps its padding, hat and moustache cutout.
     #[cfg(target_os = "macos")]
     #[test]
     fn menu_bar_template_has_padding_and_a_moustache_cutout() {
         let icon = at(fitting()).unwrap();
-        // 22 点的画布中，图形居中占 14 点，上下各留 4 点透明空间。
+        // The 14 pt glyph sits in a 22 pt image with 4 pt of clear space above and below.
         let rows = icon.rgba.chunks_exact(icon.size as usize * 4);
         let mut visible = rows.map(|row| row.chunks_exact(4).any(|pixel| pixel[3] >= 128));
         assert_eq!(visible.clone().position(|v| v), Some(8));
         assert_eq!(visible.rposition(|v| v), Some(35));
 
-        // 在 44 像素模板的纵向中线上，分别取礼帽和胡子处的透明度。
+        // Sample the hat and the moustache cutout along the centre of the 44 px template.
         let alpha = |y: usize| icon.rgba[(y * 44 + 22) * 4 + 3];
         assert!(alpha(12) > 240);
         assert!(alpha(26) < 80);

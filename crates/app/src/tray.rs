@@ -572,7 +572,7 @@ impl Native {
             .with_menu(Box::new(menu))
             .with_menu_on_left_click(false)
             .with_tooltip(crate::MAIN_TITLE);
-        // 由 macOS 按菜单栏文字颜色绘制模板，浅色和深色背景下均保持可辨。
+        // macOS tints the template to match the menu bar text on light and dark backgrounds.
         #[cfg(target_os = "macos")]
         let builder = builder.with_icon_templated(icon);
         #[cfg(not(target_os = "macos"))]

@@ -22642,6 +22642,12 @@ impl App {
             dialogs::publish_main_rect(&ctx);
         }
         dialogs::publish_stacking(&ctx, self.settings.stack_download_windows);
+        // Where the user last moved each kind of download window (#2728), kept for the next start.
+        dialogs::seed_download_places(&ctx, &self.settings.download_window_places);
+        if let Some(places) = dialogs::moved_download_places(&ctx) {
+            self.settings.download_window_places = places;
+            self.dirty = true;
+        }
         // Incoming commands and the clock (downloads, queues, Scheduler, saving…): `logic`, just
         // before, which runs minimized too.
         self.poll_picks(&ctx);
@@ -24914,6 +24920,7 @@ mod add_batch_tests {
             store_id: None,
             sub_lang: None,
             sub_auto: None,
+            subs_only: false,
         };
         let first = app.quality_menu(
             &ipc::Command {
@@ -24949,6 +24956,7 @@ mod add_batch_tests {
                     store_id: None,
                     sub_lang: None,
                     sub_auto: None,
+                    subs_only: false,
                 }),
                 ..Default::default()
             },
@@ -24990,6 +24998,7 @@ mod add_batch_tests {
                     store_id: None,
                     sub_lang: None,
                     sub_auto: None,
+                    subs_only: false,
                 }),
                 silent: true,
                 ..Default::default()
@@ -25030,6 +25039,7 @@ mod add_batch_tests {
                     store_id: None,
                     sub_lang: None,
                     sub_auto: None,
+                    subs_only: false,
                 }),
                 ..Default::default()
             },
