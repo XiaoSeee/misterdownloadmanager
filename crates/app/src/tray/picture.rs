@@ -177,7 +177,7 @@ mod tests {
         let icon = at(fitting()).unwrap();
         // The 14 pt glyph sits in a 22 pt image with 4 pt of clear space above and below.
         let rows = icon.rgba.chunks_exact(icon.size as usize * 4);
-        let mut visible = rows.map(|row| row.chunks_exact(4).any(|pixel| pixel[3] >= 128));
+        let mut visible = rows.map(|row| row.as_chunks::<4>().0.iter().any(|p| p[3] >= 128));
         assert_eq!(visible.clone().position(|v| v), Some(8));
         assert_eq!(visible.rposition(|v| v), Some(35));
 
